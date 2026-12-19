@@ -1,0 +1,27 @@
+name: demo-deploy
+on:
+  workflow_dispatch:
+    inputs:
+      result:
+        description: success or failure
+        default: success
+permissions:
+  deployments: write
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create deployment and status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RESULT: ${{ inputs.result }}
+        run: |
+          id=$(curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/$REPO/deployments \
+            -d "{\"ref\":\"$SHA\",\"environment\":\"production\",\"auto_merge\":false,\"required_contexts\":[],\"description\":\"demo\"}" | jq -r .id)
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/$REPO/deployments/$id/statuses \
+            -d "{\"state\":\"$RESULT\",\"environment\":\"production\"}"
